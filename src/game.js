@@ -42,7 +42,9 @@
   const fx = [];
   const pops = [];
 
+  let runId = 0;
   function startDemo() {
+    runId++;
     demo = true;
     stage = Object.assign({}, ENDLESS, { base: 'cloud', width: 300 });
     sim = createSim(stage, { seed: 7 });
@@ -53,7 +55,7 @@
   function startStage(def, again) {
     if (!again || def !== stage) runSeed = (Math.random() * 1e9) >>> 0;
     Snd.unlock();
-    demo = false; paused = false;
+    demo = false; paused = false; runId++;
     stage = def;
     sim = createSim(def, { seed: runSeed });
     cam = -BASE_SCREEN_Y;
@@ -193,7 +195,9 @@
       title = ev.reason === 'cats' ? '조금만 더!' : '와르르!';
       info = ev.reason === 'cats' ? `고양이를 다 썼어요<br><small>최고 ${cm(sim.best)}cm · 목표 ${stage.goal}cm</small>` : `하트를 다 잃었어요<br><small>최고 ${cm(sim.best)}cm · 목표 ${stage.goal}cm</small>`;
     }
+    const id = runId;
     setTimeout(() => {
+      if (id !== runId) return;
       $('resultTitle').textContent = title;
       $('resultTitle').className = cleared ? '' : 'fail';
       const rs = $('resultStars');
@@ -257,13 +261,13 @@
         pop(`${e.value}cm 돌파!`, 320, cam + 330, { size: 64, color: '#ffd166', max: 1600, fixed: true });
         burst(320, cam + 330, 'star', 20);
       } else if (e.type === 'clear') {
-        if (demo) { setTimeout(startDemo, 600); continue; }
+        if (demo) { const id = runId; setTimeout(() => { if (id === runId && demo) startDemo(); }, 600); continue; }
         Snd.clear();
         for (let i = 0; i < 4; i++) setTimeout(() => burst(80 + Math.random() * 480, cam + 200 + Math.random() * 300, 'confetti', 26), i * 180);
         pop('성공!', 320, cam + 380, { size: 96, color: '#ffd166', max: 1500, fixed: true });
         finish(e);
       } else if (e.type === 'fail') {
-        if (demo) { setTimeout(startDemo, 600); continue; }
+        if (demo) { const id = runId; setTimeout(() => { if (id === runId && demo) startDemo(); }, 600); continue; }
         Snd.fail();
         finish(e);
       }
@@ -299,15 +303,16 @@
   }
 
   // ---------- input ----------
+  function toWorldY(clientY) { const r = canvas.getBoundingClientRect(); return (clientY - r.top) / r.height * H; }
   function toWorldX(clientX) { const r = canvas.getBoundingClientRect(); return (clientX - r.left) / r.width * W; }
   let touchAim = false;
-  canvas.addEventListener('pointermove', e => { if (screen === 'play' && !paused && sim) { if (e.pointerType !== 'touch' || touchAim) sim.moveTo(toWorldX(e.clientX)); } });
+  canvas.addEventListener('pointermove', e => { if (screen === 'play' && !paused && sim) { if (e.pointerType === 'touch' ? touchAim : toWorldY(e.clientY) < 850) sim.moveTo(toWorldX(e.clientX)); } });
   canvas.addEventListener('pointerdown', e => {
     Snd.unlock();
     if (screen !== 'play' || paused || !sim) return;
     const over = document.elementFromPoint(e.clientX, e.clientY);
     if (over && over !== canvas && over.closest('button')) return;
-    if (e.button === 2) { rotate(1); return; }
+    if (e.pointerType === 'mouse' && e.button !== 0) { if (e.button === 2) rotate(1); return; }
     sim.moveTo(toWorldX(e.clientX));
     if (e.pointerType === 'touch') { touchAim = true; return; }
     tryDrop();
@@ -346,6 +351,7 @@
       }
       return;
     }
+    if (screen === 'play' && k === 'Tab') { e.preventDefault(); return; }
     if (screen === 'play' && !paused) {
       if (document.activeElement && document.activeElement.tagName === 'BUTTON') document.activeElement.blur();
       if ([' ', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'Enter'].includes(k)) e.preventDefault();
@@ -644,10 +650,10 @@
     if (hint && sim.state === 'aim') {
       hintT += 16;
       const bob = Math.sin(t / 220) * 8;
-      if (hint === 'drop' && sim.time > 2600) { label(TOUCH ? '톡!' : '클릭!', sim.aimX, sim.heldY() - cam - 96 + bob, 56, '#ffd166'); label(TOUCH ? '끌어서 옮기고 손을 떼면 떨어져요' : '마우스 · ← → 로 옮기고 클릭 · 스페이스', 320, 790, 34, '#fff'); }
+      if (hint === 'drop' && sim.time > 3300) { label(TOUCH ? '톡!' : '클릭!', sim.aimX, sim.heldY() - cam - 96 + bob, 56, '#ffd166'); label(TOUCH ? '끌어서 옮기고 손을 떼면 떨어져요' : '마우스 · ← → 로 옮기고 클릭 · 스페이스', 320, 790, 34, '#fff'); }
       if (hint === 'rotate' && sim.used >= 1) { label('서 있는 냥이는 돌려서 눕혀요!', 320, 740, 36, '#ffd166'); label(TOUCH ? '아래 화살표 버튼으로 돌리기' : 'Q · E · 휠 · 아래 버튼으로 돌리기', 320, 790, 34, '#fff'); }
     }
-    if (!demo && sim.state === 'aim' && sim.wobble > 0.55 && sim.tower > 60) {
+    if (!demo && sim.state === 'aim' && sim.wobble > 0.55 && sim.tower > 60 && !pops.some(p => p.text === '아슬아슬!')) {
       const wy = -sim.tower - cam - 46, k = Math.min(1, (sim.wobble - 0.55) * 2);
       ctx.globalAlpha = 0.5 + 0.5 * Math.abs(Math.sin(t / 120)) * k;
       label('흔들흔들!', 320 + Math.sin(t / 60) * 6 * k, Math.max(330, wy), 40, sim.wobble > 1 ? '#ff8a8a' : '#ffd166');
