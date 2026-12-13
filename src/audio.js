@@ -65,6 +65,7 @@
     click() { S.chime([880], 0, 'square', 0.06); },
     rotate() { S.chime([520, 700], 0.04, 'triangle', 0.1); },
     clear() { S.chime([523, 659, 784, 1047, 784, 1047, 1319], 0.11, 'triangle', 0.24); },
+    ouch() { if (!ensure()) return; const t = ac.currentTime; const o = tone(620, t, 0.28, 'square', 0.09); o.frequency.exponentialRampToValueAtTime(180, t + 0.28); },
     fail() { S.chime([440, 392, 330, 262], 0.16, 'sine', 0.24); },
     tick(n) { S.chime([700 + n * 120], 0, 'sine', 0.18); },
     wind(level) {

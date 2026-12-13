@@ -26,7 +26,7 @@
     { id: 5, name: '바람 부는 옥상', base: 'roof',   width: 280, goal: 180, cats: 14, par: 9,  pool: ['loaf', 'long', 'box', 'chonk', 'kitten', 'ball'], wind: 0.00008 },
     { id: 6, name: '미끌 어항',     base: 'tank',    width: 250, goal: 200, cats: 14, par: 9,  pool: ['loaf', 'long', 'box', 'chonk', 'kitten'], ice: true },
     { id: 7, name: '아슬 장대',     base: 'pole',    width: 140, goal: 200, cats: 15, par: 10, pool: ['loaf', 'long', 'box', 'chonk', 'kitten', 'ball'] },
-    { id: 8, name: '달나라 냥탑',   base: 'moon',    width: 230, goal: 380, cats: 20, par: 14, pool: ['loaf', 'long', 'box', 'chonk', 'kitten', 'ball'], gravity: 0.45 },
+    { id: 8, name: '달나라 냥탑',   base: 'moon',    width: 260, goal: 300, cats: 20, par: 14, pool: ['loaf', 'long', 'box', 'chonk', 'kitten'], gravity: 0.45 },
   ];
   const ENDLESS = { id: 0, name: '무한 냥탑', base: 'cloud', width: 280, goal: Infinity, cats: Infinity, par: 0, pool: ['loaf', 'long', 'box', 'chonk', 'kitten', 'ball'], endless: true };
 
@@ -77,17 +77,23 @@
       stage, engine, base, cats: [], events: [], time: 0,
       state: 'aim', lives: 3, catsLeft: stage.cats, used: 0, fallen: 0,
       held: null, next: null, aimX: 320, tower: 0, aimHeight: 0, best: 0,
-      holdT: 0, lastDropped: null, dropAt: -1e9, wind: 0, combo: 0, idleT: 0, milestone: 0,
+      holdT: 0, lastDropped: null, dropAt: -1e9, wind: 0, combo: 0, wobble: 0, idleT: 0, milestone: 0,
     };
 
-    let lastType = null, lastFallAt = -1e9;
+    let lastType = null, lastFallAt = -1e9, picks = 0;
     function pick() {
       const pool = stage.pool, w = pool.map(t => (t === 'ball' ? (lastType === 'ball' ? 0 : 0.45) : 1));
       let r = rand() * w.reduce((a, b) => a + b, 0), type = pool[0];
       for (let i = 0; i < pool.length; i++) { r -= w[i]; if (r <= 0) { type = pool[i]; break; } }
-      if (sim.used < 2 && !stage.endless && stage.id <= 2) type = sim.used === 0 ? 'loaf' : 'long';
+      if (picks < 2 && !stage.endless && stage.id <= 2) type = picks === 0 ? 'loaf' : 'long';
       lastType = type;
-      return { type, coat: COATS[Math.floor(rand() * COATS.length)], angle: 0, seed: Math.floor(rand() * 1e6) };
+      let angle = 0;
+      if ((stage.endless || stage.id >= 2) && type !== 'ball' && type !== 'box') {
+        if (stage.id === 2 && picks === 1) angle = Math.PI / 2;
+        else if (picks >= 2 && rand() < 0.35) angle = Math.PI / 2;
+      }
+      picks++;
+      return { type, coat: COATS[Math.floor(rand() * COATS.length)], angle, seed: Math.floor(rand() * 1e6) };
     }
     sim.next = pick();
 
@@ -174,7 +180,7 @@
       if (sim.state === 'cleared' || sim.state === 'failed') { Engine.update(engine, dt); return out; }
       sim.time += dt;
       if (stage.sway) {
-        const x = 320 + Math.sin(sim.time / stage.sway.period * Math.PI * 2) * stage.sway.amp;
+        const x = 320 + Math.sin(sim.time / stage.sway.period * Math.PI * 2) * stage.sway.amp * Math.min(1, 0.35 + sim.used * 0.13);
         Body.setPosition(base, { x, y: base.position.y }, true);
       }
       if (stage.wind) {
@@ -185,7 +191,7 @@
         for (const c of sim.cats) if (!c.gone) Body.applyForce(c.body, c.body.position, { x: sim.wind * stage.wind * c.body.mass * (stage.gravity || 1), y: 0 });
       }
       Engine.update(engine, dt);
-      let tower = 0, moving = false;
+      let tower = 0, moving = false, wob = 0;
       for (const c of sim.cats) {
         if (c.gone) continue;
         const b = c.body;
@@ -204,10 +210,12 @@
         }
         const speed = b.speed + Math.abs(b.angularVelocity) * 30;
         if (speed > 0.25) moving = true;
+        if (c.landed && c.settledT > 0 || c.landed && sim.time - c.born > 900) wob = Math.max(wob, speed);
         c.settledT = speed < 0.12 ? c.settledT + dt : 0;
         if (c.landed) tower = Math.max(tower, -b.bounds.min.y);
       }
       sim.tower = tower;
+      sim.wobble += (wob - sim.wobble) * Math.min(1, dt / 200);
       sim.best = Math.max(sim.best, tower);
       sim.aimHeight += (tower - sim.aimHeight) * Math.min(1, dt / 350);
       if (stage.endless) {

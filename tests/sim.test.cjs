@@ -11,6 +11,7 @@ function autoplay(stage, seed) {
     if (sim.canDrop() && still && (calm || sim.time - sim.dropAt > 2500)) {
       const live = sim.cats.filter(c => c.landed && !c.gone);
       const top = live.reduce((m, c) => (!m || c.body.bounds.min.y < m.body.bounds.min.y ? c : m), null);
+      while (Math.abs(Math.sin(sim.held.angle)) > 0.01 && sim.held.type !== 'ball') sim.rotate(1);
       if (sim.held.type === 'ball') sim.held.angle = 0;
       sim.moveTo(top ? top.body.position.x + (stage.sway ? sim.base.velocity.x * 40 : 0) : sim.base.position.x);
       sim.drop();
@@ -49,6 +50,15 @@ test('rotation keeps the held cat inside the screen', () => {
   sim.moveTo(9999);
   sim.rotate(1); sim.rotate(1);
   assert.ok(sim.aimX + sim.halfWidth(sim.held) <= 640);
+});
+
+test('stage 2 teaches rotation: its second cat arrives standing up', () => {
+  const sim = S.createSim(S.STAGES[1], { seed: 3 });
+  assert.strictEqual(sim.held.angle, 0);
+  sim.drop();
+  for (let i = 0; i < 400 && !sim.canDrop(); i++) sim.step(1000 / 60);
+  assert.strictEqual(sim.held.type, 'long');
+  assert.ok(Math.abs(Math.sin(sim.held.angle)) > 0.99);
 });
 
 test('a cat dropped beside the base falls off and costs a life', () => {

@@ -37,6 +37,7 @@
   let sim = null, stage = null, demo = true, paused = false;
   let cam = -BASE_SCREEN_Y, camShake = 0, flash = 0;
   let acc = 0, last = performance.now(), now = 0;
+  const TOUCH = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
   let keys = {}, hint = null, hintT = 0, lastTick = 0, firstDrop = true;
   const fx = [];
   const pops = [];
@@ -45,23 +46,27 @@
     demo = true;
     stage = Object.assign({}, ENDLESS, { base: 'cloud', width: 300 });
     sim = createSim(stage, { seed: 7 });
-    cam = -BASE_SCREEN_Y;
+    cam = -540;
   }
 
-  function startStage(def) {
+  let runSeed = 0;
+  function startStage(def, again) {
+    if (!again || def !== stage) runSeed = (Math.random() * 1e9) >>> 0;
     Snd.unlock();
     demo = false; paused = false;
     stage = def;
-    sim = createSim(def, {});
+    sim = createSim(def, { seed: runSeed });
     cam = -BASE_SCREEN_Y;
     fx.length = 0; pops.length = 0;
     firstDrop = true;
     hint = def.id === 1 ? 'drop' : def.id === 2 ? 'rotate' : null;
     hintT = 0;
     show('hud');
-    $('stageName').textContent = def.endless ? def.name : `${def.id}. ${def.name}`;
+    $('stageName').innerHTML = def.endless ? `${def.name}<small>100cm마다 ♥ 회복</small>`
+      : `${def.id}. ${def.name}<small>${ICONS.star} 목표 ${def.goal}cm · ${ICONS.star} 안 떨어뜨리기 · ${ICONS.star} ${def.par}마리 안에</small>`;
     $('stageName').classList.remove('fade');
-    setTimeout(() => $('stageName').classList.add('fade'), 1600);
+    clearTimeout(startStage.fadeT);
+    startStage.fadeT = setTimeout(() => $('stageName').classList.add('fade'), 2800);
     $('goalText').textContent = def.endless ? `최고 ${save.best}cm` : `목표 ${def.goal}cm`;
     renderLives(true);
     Snd.music(true);
@@ -87,7 +92,7 @@
 
   function updateTitle() {
     const ok = isUnlocked(0, save);
-    $('endlessBtn').innerHTML = ok ? `무한 냥탑 <small>${save.best ? '· ' + save.best + 'cm' : ''}</small>` : `${ICONS.lock.replace('<svg', '<svg style="width:1em;height:1em;vertical-align:-0.12em"')} 무한 냥탑`;
+    $('endlessBtn').innerHTML = ok ? `무한 냥탑${save.best ? ` <small>최고 ${save.best}cm</small>` : ''}` : `${ICONS.lock.replace('<svg', '<svg style="width:1em;height:1em;vertical-align:-0.12em"')} 무한 냥탑 <small>3단계 깨면 열려요</small>`;
     $('endlessBtn').disabled = !ok;
     $('endlessBtn').title = ok ? '' : '3단계를 깨면 열려요';
     setSoundIcons();
@@ -170,9 +175,11 @@
     let title, info, stars = 0, cleared = r.cleared;
     if (stage.endless) {
       const nb = r.height > save.best;
-      if (nb) { save.best = r.height; persist(); }
+      const prevBest = save.best;
+      if (nb) { save.best = r.height; persist(); $('goalText').textContent = `최고 ${save.best}cm`; }
+      const prev = prevBest;
       title = nb ? '신기록!' : '와르르!';
-      info = `높이 <b>${r.height}cm</b>${nb ? '' : `<br>최고 ${save.best}cm`}`;
+      info = `이번 최고 <b>${r.height}cm</b><br><small>${nb ? (prev ? `+${r.height - prev}cm · 전 기록 ${prev}cm` : '첫 기록!') : `내 기록 ${save.best}cm`}</small>`;
       cleared = nb;
     } else if (cleared) {
       stars = r.stars;
@@ -180,11 +187,11 @@
       title = stars === 3 ? '완벽해요!' : '성공!';
       const tips = [];
       if (r.fallen) tips.push(`떨어진 냥이 ${r.fallen}`);
-      if (r.used > stage.par) tips.push(`${stage.par}마리 안에 쌓으면 ★`);
-      info = `<b>${r.height}cm</b> · 고양이 ${r.used}마리` + (tips.length ? `<br><small>${tips.join(' · ')}</small>` : '');
+      if (r.used > stage.par) tips.push(`${stage.par}마리 안에 쌓으면 별 하나 더`);
+      info = `최고 <b>${r.height}cm</b> · 고양이 ${r.used}마리` + (tips.length ? `<br><small>${tips.join(' · ')}</small>` : '');
     } else {
       title = ev.reason === 'cats' ? '조금만 더!' : '와르르!';
-      info = ev.reason === 'cats' ? `고양이가 다 떨어졌어요<br>${cm(sim.best)}cm / ${stage.goal}cm` : `냥이 3번 떨어졌어요<br>${cm(sim.best)}cm / ${stage.goal}cm`;
+      info = ev.reason === 'cats' ? `고양이를 다 썼어요<br><small>최고 ${cm(sim.best)}cm · 목표 ${stage.goal}cm</small>` : `하트를 다 잃었어요<br><small>최고 ${cm(sim.best)}cm · 목표 ${stage.goal}cm</small>`;
     }
     setTimeout(() => {
       $('resultTitle').textContent = title;
@@ -211,6 +218,7 @@
     }
   }
   function pop(text, x, y, opt) {
+    x = Math.max(130, Math.min(510, x));
     pops.push(Object.assign({ text, x, y, life: 0, max: 1100, size: 40, color: '#fff' }, opt || {}));
   }
   const LAND_WORDS = ['냥!', '먀!', '폭신', '꾹!', '냐앙', '쿵!'];
@@ -229,7 +237,7 @@
         if (e.perfect) {
           Snd.perfect(e.combo);
           burst(c.body.position.x, c.body.bounds.min.y, 'star', 14);
-          pop(e.combo > 1 ? `완벽! ×${e.combo}` : '완벽!', c.body.position.x, c.body.bounds.min.y - 30, { size: 56, color: '#ffd166', max: 1300 });
+          pop(sim.wobble > 0.55 ? '아슬아슬!' : e.combo > 1 ? `완벽! ×${e.combo}` : '완벽!', c.body.position.x, sim.holdT > 0 ? c.body.bounds.min.y + 60 : c.body.bounds.min.y - 30, { size: 56, color: '#ffd166', max: 1300 });
           flash = 0.25;
         } else {
           burst(c.body.position.x, c.body.bounds.min.y, 'heart', 3);
@@ -238,6 +246,7 @@
       } else if (e.type === 'fall') {
         if (demo) continue;
         Snd.meow(0.7, 0.32);
+        if (!e.chain) Snd.ouch();
         camShake = 14;
         const sy = cam + H - 120;
         pop(e.chain ? '와르르!' : '앗! −♥', e.x, sy, { size: 58, color: '#ff8a8a', max: 1400 });
@@ -296,6 +305,8 @@
   canvas.addEventListener('pointerdown', e => {
     Snd.unlock();
     if (screen !== 'play' || paused || !sim) return;
+    const over = document.elementFromPoint(e.clientX, e.clientY);
+    if (over && over !== canvas && over.closest('button')) return;
     if (e.button === 2) { rotate(1); return; }
     sim.moveTo(toWorldX(e.clientX));
     if (e.pointerType === 'touch') { touchAim = true; return; }
@@ -320,22 +331,35 @@
   }
   function resume() { paused = false; show('hud'); Snd.music(true); }
 
+  addEventListener('pointerdown', () => document.body.classList.remove('kbd'), true);
+  if (TOUCH) document.querySelector('.keys').textContent = '끌어서 옮기고 · 손 떼면 쿵!';
   addEventListener('keydown', e => {
+    document.body.classList.add('kbd');
     Snd.unlock();
     const k = e.key;
+    if (k === 'Tab' && screen !== 'play') {
+      const list = [...$(screen).querySelectorAll('button')].filter(b => !b.disabled && b.offsetParent && b.tabIndex >= 0);
+      if (list.length) {
+        e.preventDefault();
+        const i = list.indexOf(document.activeElement);
+        list[(i + (e.shiftKey ? -1 : 1) + list.length) % list.length].focus();
+      }
+      return;
+    }
     if (screen === 'play' && !paused) {
+      if (document.activeElement && document.activeElement.tagName === 'BUTTON') document.activeElement.blur();
       if ([' ', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'Enter'].includes(k)) e.preventDefault();
       keys[k.toLowerCase()] = true;
       if (k === ' ' || k === 'ArrowDown' || k === 'Enter' || k === 's' || k === 'S') { if (!e.repeat) tryDrop(); }
       else if (k === 'q' || k === 'Q' || k === 'z' || k === 'Z') rotate(-1);
       else if (k === 'e' || k === 'E' || k === 'ArrowUp' || k === 'w' || k === 'W' || k === 'x' || k === 'X') rotate(1);
       else if (k === 'Escape' || k === 'p' || k === 'P') togglePause();
-      else if (k === 'r' || k === 'R') startStage(stage);
+      else if (k === 'r' || k === 'R') startStage(stage, true);
       else if (k === 'm' || k === 'M') toggleSound();
     } else if (screen === 'pause' && (k === 'Escape' || k === 'p' || k === 'P')) { e.preventDefault(); resume(); }
     else if (screen === 'select' && k === 'Escape') show('title');
     else if (screen === 'select' && /^[1-8]$/.test(k)) { const st = STAGES[+k - 1]; if (isUnlocked(st.id, save)) startStage(st); }
-    else if (screen === 'result' && (k === 'r' || k === 'R')) startStage(stage);
+    else if (screen === 'result' && (k === 'r' || k === 'R')) startStage(stage, true);
   });
   addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
   addEventListener('blur', () => { keys = {}; if (screen === 'play' && sim && sim.state === 'aim') togglePause(); });
@@ -352,7 +376,7 @@
   $('rotL').onclick = e => { e.currentTarget.blur(); rotate(-1); };
   $('rotR').onclick = e => { e.currentTarget.blur(); rotate(1); };
   $('resumeBtn').onclick = resume;
-  const retry = () => { Snd.click(); startStage(stage); };
+  const retry = () => { Snd.click(); startStage(stage, true); };
   const list = () => { Snd.click(); Snd.music(false); startDemo(); show('select'); };
   $('retryBtn').onclick = retry; $('retryBtn2').onclick = retry;
   $('listBtn').onclick = list; $('listBtn2').onclick = list;
@@ -524,7 +548,7 @@
       ctx.fillText(`목표 ${stage.goal}cm`, 87, gy - 25);
     } else {
       const gy = -save.best / CM_PER_PX;
-      if (save.best > 0) {
+      if (save.best > 0 && !demo) {
         ctx.setLineDash([10, 12]); ctx.strokeStyle = 'rgba(255,209,102,.9)'; ctx.lineWidth = 4;
         ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke(); ctx.setLineDash([]);
         ctx.fillStyle = '#fff'; ctx.strokeStyle = INK; ctx.lineWidth = 6; ctx.font = '28px Jua, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
@@ -620,8 +644,14 @@
     if (hint && sim.state === 'aim') {
       hintT += 16;
       const bob = Math.sin(t / 220) * 8;
-      if (hint === 'drop') { label('클릭!', sim.aimX, sim.heldY() - cam - 96 + bob, 56, '#ffd166'); label('마우스로 옮기고 클릭 · 스페이스', 320, 790, 34, '#fff'); }
-      if (hint === 'rotate' && sim.used >= 1) label('Q · E 또는 우클릭으로 돌리기', 320, 880, 34, '#fff');
+      if (hint === 'drop' && sim.time > 2600) { label(TOUCH ? '톡!' : '클릭!', sim.aimX, sim.heldY() - cam - 96 + bob, 56, '#ffd166'); label(TOUCH ? '끌어서 옮기고 손을 떼면 떨어져요' : '마우스 · ← → 로 옮기고 클릭 · 스페이스', 320, 790, 34, '#fff'); }
+      if (hint === 'rotate' && sim.used >= 1) { label('서 있는 냥이는 돌려서 눕혀요!', 320, 740, 36, '#ffd166'); label(TOUCH ? '아래 화살표 버튼으로 돌리기' : 'Q · E · 휠 · 아래 버튼으로 돌리기', 320, 790, 34, '#fff'); }
+    }
+    if (!demo && sim.state === 'aim' && sim.wobble > 0.55 && sim.tower > 60) {
+      const wy = -sim.tower - cam - 46, k = Math.min(1, (sim.wobble - 0.55) * 2);
+      ctx.globalAlpha = 0.5 + 0.5 * Math.abs(Math.sin(t / 120)) * k;
+      label('흔들흔들!', 320 + Math.sin(t / 60) * 6 * k, Math.max(330, wy), 40, sim.wobble > 1 ? '#ff8a8a' : '#ffd166');
+      ctx.globalAlpha = 1;
     }
     if (flash > 0) { ctx.fillStyle = `rgba(255,255,255,${flash})`; ctx.fillRect(0, 0, W, H); }
   }
@@ -651,7 +681,7 @@
       while (acc >= STEP && n < 5) { handle(sim.step(STEP)); acc -= STEP; n++; }
       if (n === 5) acc = 0;
       updateFx(dt);
-      const target = Math.min(-BASE_SCREEN_Y, -(sim.aimHeight + 330 + 180));
+      const target = demo ? Math.min(-540, -(sim.aimHeight + 320)) : Math.min(-BASE_SCREEN_Y, -(sim.aimHeight + 330 + 330));
       cam += (target - cam) * Math.min(1, dt / 250);
       if (!demo) { updateHUD(); Snd.wind(Math.abs(sim.wind)); }
     }
