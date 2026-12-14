@@ -1,0 +1,18 @@
+{
+  "name": "cat-tower",
+  "version": "1.0.0",
+  "scripts": {
+    "start": "node server.cjs",
+    "build": "node scripts/build.cjs",
+    "test": "node --test tests/*.test.cjs",
+    "preview": "npm run build && DIST=1 node server.cjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT",
+  "description": "냥탑 쌓기 · Cat Tower — drop cats, build the tallest tower (OpenGame jam)",
+  "devDependencies": {
+    "matter-js": "^0.20.0"
+  },
+  "private": true
+}
