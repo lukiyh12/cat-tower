@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; style-src 'self' 'unsafe-inline' data:; script-src 'self' 'unsafe-inline'; connect-src 'none'">
+<title>냥탑 쌓기 · Cat Tower</title>
+<link rel="stylesheet" href="src/style.css">
+</head>
+<body>
+<div id="stage">
+  <canvas id="game" aria-label="냥탑 쌓기 게임 화면"></canvas>
+
+  <div id="hud" hidden>
+    <div class="hud-top">
+      <div id="lives" class="pill lives" aria-label="목숨"></div>
+      <div class="pill heightbox">
+        <div class="hnum"><span id="height">0</span><small>cm</small></div>
+        <div class="goalbar"><i id="goalfill"></i></div>
+        <div id="goalText" class="goaltext">목표 130cm</div>
+      </div>
+      <div class="pill catsbox" aria-label="남은 고양이">
+        <canvas id="nextCat" width="160" height="120"></canvas>
+        <span id="catsLeft">10</span>
+      </div>
+    </div>
+    <div id="stageName" class="stagename">1. 푹신한 소파</div>
+    <button id="pauseBtn" tabindex="-1" class="round pausebtn" aria-label="일시정지"></button>
+    <div class="touchrow">
+      <button id="rotL" tabindex="-1" class="round" aria-label="왼쪽으로 돌리기"></button>
+      <button id="rotR" tabindex="-1" class="round" aria-label="오른쪽으로 돌리기"></button>
+    </div>
+  </div>
+
+  <section id="title" class="screen">
+    <h1 class="logo"><span>냥탑</span><span>쌓기</span></h1>
+    <p class="tagline">고양이를 쌓아 하늘까지!</p>
+    <div class="menu">
+      <button id="startBtn" class="btn big">시작하기</button>
+      <button id="endlessBtn" class="btn alt">무한 냥탑</button>
+    </div>
+    <button id="soundBtn" class="round soundbtn" aria-label="소리 켜기/끄기"></button>
+    <p class="keys">마우스 클릭 · ← → 스페이스 · Q E 돌리기</p>
+  </section>
+
+  <section id="select" class="screen" hidden>
+    <h2 class="screentitle">어디에 쌓을까?</h2>
+    <div id="grid" class="grid"></div>
+    <button id="endlessTile" class="tile wide"></button>
+    <button id="backBtn" class="round backbtn" aria-label="처음으로"></button>
+  </section>
+
+  <section id="pause" class="screen overlay" hidden>
+    <div class="card">
+      <h2>잠깐 쉬어요</h2>
+      <button id="resumeBtn" class="btn big">계속하기</button>
+      <div class="row">
+        <button id="retryBtn2" class="btn alt">다시</button>
+        <button id="listBtn2" class="btn alt">목록</button>
+      </div>
+      <button id="soundBtn2" class="btn ghost">소리 켜짐</button>
+    </div>
+  </section>
+
+  <section id="result" class="screen overlay" hidden>
+    <div class="card">
+      <h2 id="resultTitle">성공!</h2>
+      <div id="resultStars" class="stars"></div>
+      <p id="resultInfo" class="info"></p>
+      <button id="nextBtn" class="btn big">다음 단계</button>
+      <div class="row">
+        <button id="retryBtn" class="btn alt">다시</button>
+        <button id="listBtn" class="btn alt">목록</button>
+      </div>
+    </div>
+  </section>
+</div>
+<script src="node_modules/matter-js/build/matter.min.js"></script>
+<script src="src/sim.js"></script>
+<script src="src/art.js"></script>
+<script src="src/audio.js"></script>
+<script src="src/game.js"></script>
+</body>
+</html>
